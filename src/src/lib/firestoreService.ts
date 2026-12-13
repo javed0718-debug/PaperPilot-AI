@@ -23,6 +23,11 @@ type ExtractedDocumentPayload = Omit<
   'id' | 'ownerId' | 'createdAt' | 'updatedAt'
 >;
 
+type NewExamPaperPayload = Omit<
+  ExamPaper,
+  'id' | 'ownerId' | 'createdAt' | 'updatedAt'
+>;
+
 function getTimestamp(value: unknown): number {
   if (value instanceof Date) return value.getTime();
 
@@ -52,6 +57,50 @@ export async function saveExtractedDocument(
   });
 
   return documentRef.id;
+}
+
+export async function fetchDocumentFullText(
+  document: StudyDocument
+): Promise<string> {
+  if (typeof document.extractedText !== 'string') {
+    throw new Error(`Extracted text is unavailable for ${document.title}.`);
+  }
+
+  if (!document.extractedText.trim()) {
+    throw new Error(`${document.title} contains no extracted text.`);
+  }
+
+  return document.extractedText;
+}
+
+export async function saveNewExamPaper(
+  userId: string,
+  paperData: NewExamPaperPayload
+): Promise<ExamPaper> {
+  const paperRef = doc(collection(db, 'papers'));
+
+  const paperToSave = {
+    ...paperData,
+    ownerId: userId,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  await setDoc(paperRef, paperToSave);
+
+  await addDoc(collection(db, 'activityLogs'), {
+    ownerId: userId,
+    action: 'paper_generated',
+    targetTitle: paperData.title,
+    subject: paperData.subject,
+    createdAt: serverTimestamp(),
+  });
+
+  return {
+    ...paperData,
+    id: paperRef.id,
+    ownerId: userId,
+  };
 }
 
 export async function deleteStudyDocument(
