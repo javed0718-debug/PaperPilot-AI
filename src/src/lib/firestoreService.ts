@@ -1,26 +1,30 @@
 
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
-  getDocs,
-  query,
   serverTimestamp,
   setDoc,
-  where,
 } from 'firebase/firestore';
 
 import { db } from '../firebase';
-import { useAuth } from '../context/AuthContext';
 import type { StudyDocument } from '../types';
 
+type ExtractedDocumentPayload = Omit<
+  StudyDocument,
+  'id' | 'ownerId' | 'createdAt' | 'updatedAt'
+>;
+
 export async function saveExtractedDocument(
-  documentData: Omit<StudyDocument, 'id'>
+  userId: string,
+  documentData: ExtractedDocumentPayload
 ): Promise<string> {
   const documentRef = doc(collection(db, 'documents'));
 
   await setDoc(documentRef, {
     ...documentData,
+    ownerId: userId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -28,6 +32,20 @@ export async function saveExtractedDocument(
   return documentRef.id;
 }
 
-export async function deleteStudyDocument(documentId: string): Promise<void> {
+export async function deleteStudyDocument(
+  documentId: string,
+  title: string,
+  subject: string,
+  userId: string
+): Promise<void> {
   await deleteDoc(doc(db, 'documents', documentId));
+
+  await addDoc(collection(db, 'activityLogs'), {
+    ownerId: userId,
+    action: 'document_deleted',
+    targetTitle: title,
+    subject,
+    createdAt: serverTimestamp(),
+  });
 }
+
