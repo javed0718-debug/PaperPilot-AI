@@ -1,0 +1,336 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'wardajaved0718@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'role', 'theme',
+        'defaultLanguage', 'defaultDurationMinutes', 'defaultDifficulty',
+        'defaultExportFormat', 'papersGeneratedCount', 'documentsUploadedCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'institutionName', 'role', 'theme',
+        'defaultLanguage', 'defaultDurationMinutes', 'defaultDifficulty',
+        'defaultExportFormat', 'papersGeneratedCount', 'documentsUploadedCount',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && isBoundedString(data.email, 3, 200)
+      && isBoundedString(data.displayName, 1, 120)
+      && (!('institutionName' in data) || isBoundedString(data.institutionName, 0, 160))
+      && data.role in ['educator', 'student', 'admin']
+      && data.theme in ['light', 'dark', 'system']
+      && isBoundedString(data.defaultLanguage, 2, 40)
+      && data.defaultDurationMinutes is int && data.defaultDurationMinutes >= 15 && data.defaultDurationMinutes <= 360
+      && data.defaultDifficulty in ['Easy', 'Medium', 'Hard', 'Mixed']
+      && data.defaultExportFormat in ['pdf', 'docx']
+      && data.papersGeneratedCount is int && data.papersGeneratedCount >= 0
+      && data.documentsUploadedCount is int && data.documentsUploadedCount >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyDocument(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'fileName', 'fileType', 'fileSizeBytes',
+        'subject', 'detectedTopics', 'pageCount', 'wordCount',
+        'extractionMethod', 'status', 'summary', 'extractedText',
+        'chunksCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'fileName', 'fileType', 'fileSizeBytes',
+        'subject', 'detectedTopics', 'pageCount', 'wordCount',
+        'extractionMethod', 'status', 'summary', 'extractedText',
+        'chunksCount', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && isBoundedString(data.title, 1, 200)
+      && isBoundedString(data.fileName, 1, 240)
+      && data.fileType in ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt']
+      && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 52428800
+      && isBoundedString(data.subject, 1, 120)
+      && isOptionalStringList(data.detectedTopics, 25)
+      && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 2000
+      && data.wordCount is int && data.wordCount >= 0
+      && data.extractionMethod in ['text', 'ocr', 'hybrid']
+      && data.status in ['ready', 'error']
+      && isBoundedString(data.summary, 0, 4000)
+      && isBoundedString(data.extractedText, 0, 250000)
+      && data.chunksCount is int && data.chunksCount >= 0 && data.chunksCount <= 200
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentChunk(data) {
+      return data.keys().hasAll(['ownerId', 'chunkIndex', 'pageRange', 'content', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'chunkIndex', 'pageRange', 'content', 'createdAt'])
+      && isValidId(data.ownerId)
+      && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 200
+      && isBoundedString(data.pageRange, 1, 40)
+      && isBoundedString(data.content, 0, 80000)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidExamPaper(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'institutionName', 'subject', 'courseCode',
+        'classOrSemester', 'examType', 'examDate', 'academicLevel',
+        'difficulty', 'language', 'durationMinutes', 'totalMarks',
+        'generationMode', 'distributionMode', 'sourceDocumentIds',
+        'sourceDocumentTitles', 'topics', 'instructions',
+        'includeAnswerKey', 'includeDetailedSolutions', 'sections',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'institutionName', 'subject', 'courseCode',
+        'classOrSemester', 'examType', 'examDate', 'academicLevel',
+        'difficulty', 'language', 'durationMinutes', 'totalMarks',
+        'generationMode', 'distributionMode', 'sourceDocumentIds',
+        'sourceDocumentTitles', 'topics', 'instructions',
+        'includeAnswerKey', 'includeDetailedSolutions', 'sections',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && isBoundedString(data.title, 1, 220)
+      && isBoundedString(data.institutionName, 0, 200)
+      && isBoundedString(data.subject, 1, 120)
+      && isBoundedString(data.courseCode, 0, 40)
+      && isBoundedString(data.classOrSemester, 0, 80)
+      && isBoundedString(data.examType, 1, 80)
+      && isBoundedString(data.examDate, 0, 40)
+      && isBoundedString(data.academicLevel, 1, 60)
+      && data.difficulty in ['Easy', 'Medium', 'Hard', 'Mixed']
+      && isBoundedString(data.language, 2, 40)
+      && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 360
+      && (data.totalMarks is int || data.totalMarks is float) && data.totalMarks >= 1 && data.totalMarks <= 1000
+      && data.generationMode in ['source', 'knowledge']
+      && data.distributionMode in ['automatic', 'custom']
+      && isOptionalStringList(data.sourceDocumentIds, 10)
+      && isOptionalStringList(data.sourceDocumentTitles, 10)
+      && isOptionalStringList(data.topics, 30)
+      && isOptionalStringList(data.instructions, 15)
+      && data.includeAnswerKey is bool
+      && data.includeDetailedSolutions is bool
+      && data.sections is list && data.sections.size() >= 1 && data.sections.size() <= 12
+      && (data.sections[0] is map)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'targetTitle', 'subject', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'action', 'targetTitle', 'subject', 'createdAt'])
+      && isValidId(data.ownerId)
+      && data.action in [
+        'document_uploaded', 'paper_generated', 'paper_edited',
+        'paper_duplicated', 'paper_exported', 'document_deleted', 'paper_deleted'
+      ]
+      && isBoundedString(data.targetTitle, 1, 220)
+      && isBoundedString(data.subject, 1, 120)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAppSetting(data) {
+      return data.keys().hasAll(['defaultModel', 'maxUploadSizeMb', 'supportedSubjects', 'maintenanceMode', 'updatedAt'])
+      && data.keys().hasOnly(['defaultModel', 'maxUploadSizeMb', 'supportedSubjects', 'maintenanceMode', 'updatedAt'])
+      && isBoundedString(data.defaultModel, 1, 80)
+      && data.maxUploadSizeMb is int && data.maxUploadSizeMb >= 1 && data.maxUploadSizeMb <= 100
+      && isOptionalStringList(data.supportedSubjects, 80)
+      && data.maintenanceMode is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'institution', 'message', 'createdAt'])
+      && data.keys().hasOnly(['name', 'email', 'institution', 'message', 'createdAt'])
+      && isBoundedString(data.name, 1, 120)
+      && isBoundedString(data.email, 3, 200)
+      && isBoundedString(data.institution, 0, 180)
+      && isBoundedString(data.message, 5, 2000)
+      && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role in ['educator', 'student']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'institutionName', 'theme', 'defaultLanguage',
+              'defaultDurationMinutes', 'defaultDifficulty', 'defaultExportFormat',
+              'papersGeneratedCount', 'documentsUploadedCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /documents/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(docId)
+        && isVerifiedUser()
+        && isValidStudyDocument(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && isVerifiedUser()
+        && isValidStudyDocument(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subject', 'detectedTopics', 'summary', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(docId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(docId) && isValidId(chunkId) && isSignedIn()
+          && (get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isValidId(docId) && isSignedIn()
+          && (get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(docId) && isValidId(chunkId)
+          && isVerifiedUser()
+          && isValidDocumentChunk(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/documents/$(docId))
+          && get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(docId) && isValidId(chunkId) && isVerifiedUser()
+          && (get(/databases/$(database)/documents/documents/$(docId)).data.ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /papers/{paperId} {
+      allow get: if isValidId(paperId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paperId)
+        && isVerifiedUser()
+        && isValidExamPaper(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paperId)
+        && isVerifiedUser()
+        && isValidExamPaper(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'institutionName', 'subject', 'courseCode', 'classOrSemester',
+              'examType', 'examDate', 'academicLevel', 'difficulty', 'language',
+              'durationMinutes', 'totalMarks', 'topics', 'instructions',
+              'includeAnswerKey', 'includeDetailedSolutions', 'sections', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(paperId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidActivityLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidAppSetting(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidAppSetting(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /contactMessages/{msgId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(msgId) && isValidContactMessage(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

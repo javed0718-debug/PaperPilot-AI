@@ -1,0 +1,6 @@
+{
+  "name": "PaperPilot AI",
+  "description": "Your Smart Examination Paper Generator — create professional, curriculum-aligned exam papers from uploaded study materials or AI subject knowledge with exact mark distribution, math and code support, answer keys, and PDF/DOCX export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

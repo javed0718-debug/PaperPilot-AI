@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, role, usage counts, and default exam preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "institutionName": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["educator", "student", "admin"] },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "defaultLanguage": { "type": "string", "maxLength": 40 },
+        "defaultDurationMinutes": { "type": "integer" },
+        "defaultDifficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Mixed"] },
+        "defaultExportFormat": { "type": "string", "enum": ["pdf", "docx"] },
+        "papersGeneratedCount": { "type": "integer" },
+        "documentsUploadedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "theme", "defaultLanguage", "defaultDurationMinutes", "defaultDifficulty", "defaultExportFormat", "papersGeneratedCount", "documentsUploadedCount", "createdAt", "updatedAt"]
+    },
+    "StudyDocument": {
+      "title": "StudyDocument",
+      "description": "Uploaded study material with extracted text, topic map, and processing metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "fileType": { "type": "string", "enum": ["pdf", "doc", "docx", "ppt", "pptx", "txt"] },
+        "fileSizeBytes": { "type": "integer" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detectedTopics": { "type": "array", "description": "Up to 25 extracted topics." },
+        "pageCount": { "type": "integer" },
+        "wordCount": { "type": "integer" },
+        "extractionMethod": { "type": "string", "enum": ["text", "ocr", "hybrid"] },
+        "status": { "type": "string", "enum": ["ready", "error"] },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "extractedText": { "type": "string", "maxLength": 250000 },
+        "chunksCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "fileName", "fileType", "fileSizeBytes", "subject", "detectedTopics", "pageCount", "wordCount", "extractionMethod", "status", "summary", "extractedText", "chunksCount", "createdAt", "updatedAt"]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "Ordered text chunk of a large uploaded study document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chunkIndex": { "type": "integer" },
+        "pageRange": { "type": "string", "maxLength": 40 },
+        "content": { "type": "string", "maxLength": 80000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "chunkIndex", "pageRange", "content", "createdAt"]
+    },
+    "ExamPaper": {
+      "title": "ExamPaper",
+      "description": "Generated and editable examination paper with sections, questions, marks, and optional answer key.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "institutionName": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseCode": { "type": "string", "maxLength": 40 },
+        "classOrSemester": { "type": "string", "maxLength": 80 },
+        "examType": { "type": "string", "maxLength": 80 },
+        "examDate": { "type": "string", "maxLength": 40 },
+        "academicLevel": { "type": "string", "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Mixed"] },
+        "language": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "integer" },
+        "totalMarks": { "type": "number" },
+        "generationMode": { "type": "string", "enum": ["source", "knowledge"] },
+        "distributionMode": { "type": "string", "enum": ["automatic", "custom"] },
+        "sourceDocumentIds": { "type": "array" },
+        "sourceDocumentTitles": { "type": "array" },
+        "topics": { "type": "array" },
+        "instructions": { "type": "array" },
+        "includeAnswerKey": { "type": "boolean" },
+        "includeDetailedSolutions": { "type": "boolean" },
+        "sections": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "institutionName", "subject", "courseCode", "classOrSemester", "examType", "examDate", "academicLevel", "difficulty", "language", "durationMinutes", "totalMarks", "generationMode", "distributionMode", "sourceDocumentIds", "sourceDocumentTitles", "topics", "instructions", "includeAnswerKey", "includeDetailedSolutions", "sections", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of user document uploads, generations, edits, and exports.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "enum": ["document_uploaded", "paper_generated", "paper_edited", "paper_duplicated", "paper_exported", "document_deleted", "paper_deleted"] },
+        "targetTitle": { "type": "string", "maxLength": 220 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "targetTitle", "subject", "createdAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Platform-wide administrative AI and subject configuration.",
+      "type": "object",
+      "properties": {
+        "defaultModel": { "type": "string", "maxLength": 80 },
+        "maxUploadSizeMb": { "type": "integer" },
+        "supportedSubjects": { "type": "array" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultModel", "maxUploadSizeMb", "supportedSubjects", "maintenanceMode", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Public contact and institutional inquiry submission.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "institution": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "institution", "message", "createdAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Designated platform administrator grant record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and default examination preferences."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/StudyDocument" },
+      "description": "User uploaded study materials and extracted text."
+    },
+    "/documents/{docId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "Ordered text chunks for large uploaded study documents."
+    },
+    "/papers/{paperId}": {
+      "schema": { "$ref": "#/entities/ExamPaper" },
+      "description": "Generated and edited examination papers with optional answer keys."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "User activity log for dashboard history."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Platform administrative settings."
+    },
+    "/contactMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Public contact inquiries."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants."
+    }
+  }
+}
